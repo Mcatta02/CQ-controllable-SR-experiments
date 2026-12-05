@@ -12,6 +12,9 @@ outputs from the same checkpoint and runs faster. It does this by:
 - capturing the whole T-step rollout in a CUDA graph;
 - fusing the post-processing.
 
+The accelerated path also works for recurrent-LTE models built with RNN, LSTM or GRU units without
+positional encoding; the matching engine ([models/fast_rnn.py](models/fast_rnn.py)) is selected automatically.
+
 The repository also includes the full benchmark suite that produces every table and figure in
 the paper. It compares the unmodified upstream code against this implementation on the same
 checkpoint, GPU and images.
@@ -194,7 +197,7 @@ bash suite/run_a100.sh 0
 
 | Path | Contents |
 |---|---|
-| `models/` | Model code. The accelerated path is in `fast_recurrent.py` (compiled step, SPE tables, CUDA graph) and `fast_post.py` (fused post-processing); `speculative.py` holds the speculative-decoding experiments |
+| `models/` | Model code. The accelerated path is in `fast_recurrent.py` (compiled step, SPE tables, CUDA graph), `fast_rnn.py` (the same for RNN/LSTM/GRU units) and `fast_post.py` (fused post-processing); `speculative.py` holds the speculative-decoding experiments |
 | `suite/` | Benchmark suite: `run_suite.py` (orchestrator), `worker.py` (one measurement), `make_report.py`, `env_check.py`, `difficulty.py` (tile difficulty for adaptive T); extended experiments: `run_extra.py`, `worker_extra.py`, `extra_report.py`, `run_datasets.py`, `run_a100.sh` |
 | `test.py`, `train.py`, `demo.py` | Evaluation (`--fast` turns on the accelerated path), training and demo, as in the upstream repository |
 | `configs/` | Training configs (`train-div2k/`) and the test config (`test_one.yaml`) |

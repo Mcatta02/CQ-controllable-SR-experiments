@@ -360,7 +360,12 @@ def install(
 ):
     net = model.predictor.layer
 
-    fr = FastRecurrent(
+    # RNN / LSTM / GRU units have their own engine (imported here: it subclasses FastRecurrent)
+    from models.fast_rnn import FastRNN, is_rnn_network
+
+    engine = FastRNN if is_rnn_network(net) else FastRecurrent
+
+    fr = engine(
         net,
         main_batch=batch_size,
     )
