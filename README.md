@@ -186,6 +186,28 @@ python suite/run_datasets.py --datasets div2k_x2 div2k_x3 div2k_x4 bsd100 urban1
 
 Manga109 has to be requested from its authors.
 
+### Recurrent units (GRU / LSTM / RNN)
+
+[suite/run_units.py](suite/run_units.py) compares, for each model, the original code, sharing + fused
+post-processing (`sf`) and the full fast path (`fast`; [models/fast_rnn.py](models/fast_rnn.py) for GRU / LSTM / RNN
+units without positional encoding, [models/fast_recurrent.py](models/fast_recurrent.py) for the transformer).
+Models are passed as `NAME=CHECKPOINT`; the checkpoints of the GRU / LSTM / RNN models are not distributed with this
+repository.
+
+```bash
+python suite/run_units.py --model transformer=pretrained/base.pth gru=PATH lstm=PATH rnn=PATH --part main        # x4, 100 images, T = 4..64
+python suite/run_units.py --model ... --part scales --scales 2 3 6 8 12 --n 20                                   # other scales
+python suite/run_units.py --model ... --part datasets --datasets div2k_x2 div2k_x3 bsd100 urban100
+python suite/run_units.py --model ... --part exact --tf32 off                                                     # output comparison, units without noise
+python suite/run_units.py --model ... --part main --tf32 default off                                              # TF32 off = NVIDIA_TF32_OVERRIDE=0
+python suite/run_units.py --report-only suite/results/<run_id>
+```
+
+It writes `units_summary.csv` (time, speed-up with a paired-bootstrap interval, PSNR, LPIPS, peak memory) and, for
+`--part exact`, `units_exactness.csv`. Like the other orchestrators it runs one job at a time and waits while
+another process uses the GPU. `python tests/parity_check_rnn_units.py` checks the engine against the original
+recurrence with random weights (no checkpoint needed).
+
 **Everything on one GPU.** [suite/run_a100.sh](suite/run_a100.sh) runs the main suite, the Pareto
 analysis and the extended experiments in sequence on the given GPU:
 
@@ -198,7 +220,7 @@ bash suite/run_a100.sh 0
 | Path | Contents |
 |---|---|
 | `models/` | Model code. The accelerated path is in `fast_recurrent.py` (compiled step, SPE tables, CUDA graph), `fast_rnn.py` (the same for RNN/LSTM/GRU units) and `fast_post.py` (fused post-processing); `speculative.py` holds the speculative-decoding experiments |
-| `suite/` | Benchmark suite: `run_suite.py` (orchestrator), `worker.py` (one measurement), `make_report.py`, `env_check.py`, `difficulty.py` (tile difficulty for adaptive T); extended experiments: `run_extra.py`, `worker_extra.py`, `extra_report.py`, `run_datasets.py`, `run_a100.sh` |
+| `suite/` | Benchmark suite: `run_suite.py` (orchestrator), `worker.py` (one measurement), `make_report.py`, `env_check.py`, `difficulty.py` (tile difficulty for adaptive T); extended experiments: `run_extra.py`, `worker_extra.py`, `extra_report.py`, `run_datasets.py`, `run_units.py` (GRU / LSTM / RNN comparison), `run_a100.sh` |
 | `test.py`, `train.py`, `demo.py` | Evaluation (`--fast` turns on the accelerated path), training and demo, as in the upstream repository |
 | `configs/` | Training configs (`train-div2k/`) and the test config (`test_one.yaml`) |
 | `tests/` | Standalone parity checks between the original and accelerated paths |
