@@ -72,6 +72,13 @@ def apply_mode(model, spec):
         return apply_flags(model, spec, spec["flags"])
     mode = spec.get("mode", "none")
     bs = spec.get("bsize")
+    if mode == "stock_compile":
+        # stock baseline: torch.compile applied to the unmodified predictor, no other change
+        import torch
+        import torch._dynamo
+        torch._dynamo.config.cache_size_limit = max(torch._dynamo.config.cache_size_limit, 64)
+        model.predictor = torch.compile(model.predictor, dynamic=True)
+        return model
     if mode in ("graph", "full"):
         from models.fast_recurrent import install
         install(model, batch_size=bs)

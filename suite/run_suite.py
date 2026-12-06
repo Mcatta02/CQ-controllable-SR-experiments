@@ -75,6 +75,8 @@ def build_jobs(cfg, P, run_dir, no_compile):
         if fl is not None:
             kw.update(flags=fl, no_compile=bool(no_compile) or "C" not in fl)
         add("ablation", "eval", spec(root, label, mode, "ablation", **kw))
+    # stock baseline: torch.compile on the unmodified predictor of the original code (nothing else changed)
+    add("ablation", "eval", spec(O, "stock_compile", "stock_compile", "ablation", n_images=P["n_abl"], Ts=P["Ts_abl"], reps=P["reps"]))
     # ---- time / peak memory versus image size (timing only)
     for label, root, mode in impls():
         add("resolution", "resolution", spec(root, label, mode, "resolution", n_images=1, Ts=[P["T_res"]],

@@ -104,7 +104,7 @@ python suite/run_suite.py --preset full --report
 | `equiv` | Output agreement between the two implementations, with the same seeds paired |
 | `speed_T` | Time as a function of T |
 | `scale` | Speed-up at scales ×2 to ×4 |
-| `ablation` | Contribution of each component, alone and in combination |
+| `ablation` | Contribution of each component, alone and in combination, and a stock baseline (`stock_compile`: `torch.compile` on the unmodified original predictor) |
 | `stages` | Time spent in each stage (encoder / predictor / decoder / other) |
 | `memory`, `resolution` | Peak memory and time vs. chunk size and image size |
 | `kind` | Linear vs. 1×1-conv point-wise layers |
