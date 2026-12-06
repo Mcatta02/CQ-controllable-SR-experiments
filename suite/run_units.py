@@ -44,6 +44,8 @@ TS = [4, 8, 16, 32, 64]
 
 def make_cfg(a, ckpt, data_root=None):
     cfg = yaml.safe_load(open(a.config))
+    if a.orig_root:
+        cfg["paths"]["orig_root"] = a.orig_root
     cfg["gpu"] = a.gpu
     cfg["paths"]["checkpoint"] = ckpt
     if data_root:
@@ -58,6 +60,8 @@ def main_jobs(a, name, ckpt, run_dir, scale, n, Ts, data_root=None):
     J = {j["name"]: j for j in R.build_jobs(cfg, P, run_dir, False) if j["test"] == "main"}
     J["sf"] = dict(J["fast"], name="sf", spec=dict(J["fast"]["spec"], mode="flags", flags="SF", no_compile=True, label="sf",
                                                    out=os.path.join(run_dir, "main", "sf.json")))
+    for j in J.values():
+        j["spec"]["reps"] = a.reps
     return [J["orig"], J["sf"], J["fast"]]
 
 
@@ -93,6 +97,9 @@ def summarise(run_dir):
             row = dict(part=part, tf32=tf32, setting=setting, model=model, T=T, images=len(ids))
             for k in by:
                 row[f"time_{k}_s"] = round(float(t[k].mean()), 4)
+                allr = [by[k][i].get("time_all", []) for i in ids]
+                if all(len(x) > 1 for x in allr):    # coefficient of variation over the repetitions, mean over images
+                    row[f"cv_{k}"] = round(float(np.mean([np.std(x, ddof=1) / np.mean(x) for x in allr])), 4)
                 for m in ("psnr", "lpips"):
                     row[f"{m}_{k}"] = round(float(np.mean([by[k][i][m] for i in ids])), 4)
                 row[f"peak_mb_{k}"] = round(max(by[k][i]["peak_mb"] for i in ids))
@@ -138,8 +145,11 @@ def main():
     ap.add_argument("--tf32", nargs="*", default=["default"], choices=["default", "off"], help="off = NVIDIA_TF32_OVERRIDE=0")
     ap.add_argument("--n", type=int, default=None, help="images (main: 100; scales: 20; datasets: all)")
     ap.add_argument("--Ts", nargs="*", type=int, default=None)
+    ap.add_argument("--reps", type=int, default=1, help="timed repetitions per image (the median is reported; the spread goes to cv_*)")
     ap.add_argument("--scales", nargs="*", type=int, default=[2, 3, 6, 8, 12])
     ap.add_argument("--datasets", nargs="*", default=["div2k_x2", "div2k_x3", "bsd100", "urban100"])
+    ap.add_argument("--orig-root", default=None, help="original-code repository (default: orig_root of the config); for feat_unfold checkpoints "
+                    "use third_party/CQ-controllable-SR_featunfold (see tools/make_featunfold_baseline.sh)")
     ap.add_argument("--gpu", default=None)
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--dry-run", action="store_true")

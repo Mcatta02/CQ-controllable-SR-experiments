@@ -84,13 +84,14 @@ def build_jobs(cfg, P, run_dir, nc):
                                      lr_sizes=p["lr_sizes"], max_queries=p["max_queries"]), f"{label}_bs{bs}")
 
     # ---- identical noise. Reference = unmodified upstream; tests = refactored original engine, sharing only (same seed),
-    #      full engine with the original's noise replayed (eager+compile; a CUDA graph cannot take replayed noise) and with its own noise
+    #      full engine with the original's noise replayed (eager, compiled, and CUDA graph through static noise buffers) and with its own noise
     p = P["noise"]
     tests = [("orig", O, dict(mode="none"), False),
              ("fast_none", F, dict(mode="none"), False),
              ("fast_SF", F, dict(flags="SF"), False),
              ("fast_SFE_replay", F, dict(flags="SFE"), True),
              ("fast_SFEC_replay", F, dict(flags="SFEC"), True),
+             ("fast_SFECG_replay", F, dict(flags="SFECG"), True),     # CUDA graph; noise injected through static buffers
              ("fast_SFEC_ownnoise", F, dict(flags="SFEC"), False)]
     for sc in p["scales"]:
         for label, root, kw, replay in tests:

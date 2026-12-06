@@ -174,6 +174,12 @@ def cmd_noise_equiv(spec, torch):
     pred.forward = fwd
 
     replay = bool(spec.get("replay", False))
+    graph_inject = replay and "G" in str(spec.get("flags", ""))     # CUDA graph: noise goes through static buffers
+    static = {}
+    if graph_inject:
+        import models.speculative as sp
+        net._fast.noise_fn = lambda T_: static[T_]
+        replay = False
     curT = [0]
     if replay:
         import models.speculative as sp
@@ -187,10 +193,17 @@ def cmd_noise_equiv(spec, torch):
         W.set_T(model, T)
         curT[0] = T
         with torch.no_grad():
+            if graph_inject:
+                static[T] = [{k: v.clone() for k, v in d_.items()} for d_ in sp.replay_noise(net, T)]
             torch.manual_seed(7)
-            model.query(c, ce)                                        # warm-up (compilation)
+            model.query(c, ce)                                        # warm-up (compilation, graph capture)
             cap.clear()
             torch.manual_seed(int(spec.get("seed", 0)))
+            if graph_inject:                                          # the noise the original draws from this seed
+                for d_, new in zip(static[T], sp.replay_noise(net, T)):
+                    for k in d_:
+                        d_[k].copy_(new[k])
+                torch.manual_seed(int(spec.get("seed", 0)))
             recon = model.query(c, ce)["recon"]
         arrays = dict(cap)
         arrays["recon"] = recon[0].cpu().numpy()

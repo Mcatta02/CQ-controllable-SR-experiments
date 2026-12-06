@@ -157,9 +157,9 @@ continues an interrupted run.
 call and shares it across all queries of that call. With the same seed:
 
 - `fast_SF` (query sharing and fused head on the original recurrent engine) uses the same random-number stream as the original, so no replay is needed;
-- `fast_SFE_replay` and `fast_SFEC_replay` (accelerated engine, eager and compiled) receive the original's noise through `replay_noise` in [models/speculative.py](models/speculative.py);
+- `fast_SFE_replay`, `fast_SFEC_replay` and `fast_SFECG_replay` (accelerated engine: eager, compiled, compiled with CUDA graph) receive the original's noise through `replay_noise` in [models/speculative.py](models/speculative.py);
 - `fast_SFEC_ownnoise` uses the engine's own noise draw, so its differences are expected at the noise level;
-- the CUDA-graph engine cannot take injected noise. It is covered by the `exact` group instead, which re-seeds before every call.
+- `fast_SFECG_replay` (the CUDA-graph engine) takes the original's noise through static buffers that are overwritten before the graph is replayed. The `exact` group covers the graph in addition, re-seeding before every call.
 
 If `orig` (upstream) and `fast_none` (this repository with the fast path off) already differ, the
 two code bases consume random numbers in a different order.

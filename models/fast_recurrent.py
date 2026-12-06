@@ -67,6 +67,10 @@ class FastRecurrent:
         self.orig = net.recurrent
         self.cache = {}
 
+        # Optional: noise_fn(T) -> noise tensors read inside the rollout (static buffers, so that a CUDA graph can
+        # be fed with given noise by copying into them before each replay). None: fresh noise on every rollout.
+        self.noise_fn = None
+
         # The conv implementation currently contains indexing operations
         # that are not safe to put inside the outer CUDA graph.
         pointwise_kind = os.environ.get("POINTWISE_KIND", "linear").lower()
@@ -130,7 +134,7 @@ class FastRecurrent:
             # Fresh noise on every execution/replay.
             tables = sp.pe_tables(
                 net,
-                sp.fast_noise(net, self.t_max),
+                sp.fast_noise(net, self.t_max) if self.noise_fn is None else self.noise_fn(T),
             )
 
             # Token embedding is constant for the whole T-step rollout.
